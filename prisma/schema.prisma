@@ -1,0 +1,307 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  nombre    String
+  apellido  String?
+  password  String
+  role       String     @default("VENDEDOR")
+  estado    String     @default("ACTIVO")
+  avatar    String?
+  tema      String     @default("AUTOMATICO")
+  onboardingCompletado Boolean @default(false)
+
+  clientesAsignados    Cliente[]
+  citasCreadas         Cita[]
+  pagosRegistrados     Pago[]
+  historialesCreados   Historial[]
+  plantillas           Plantilla[]
+  recordatorios        Recordatorio[]
+  registrosAuditoria   RegistroAuditoria[]
+  metaVendedor         MetaVendedor?
+  comisionVendedor     ComisionVendedor?
+  archivosSubidos      Archivo[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Cliente {
+  id               String     @id @default(cuid())
+  nombre           String
+  apellido         String?
+  telefono         String
+  telefonoWhatsApp String?
+  correo           String?
+
+  etapa            String     @default("NUEVO")
+  valor            Float      @default(0)
+  temperatura      String     @default("FRIO")
+  objecion         String?
+  origen           String
+  canal            String?
+
+  estado           String     @default("ACTIVO")
+  vendedorId       String
+  vendedor         Usuario    @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+
+  proximaAccion    String?
+  proximaAccionFecha DateTime?
+
+  empresaId        String?
+  empresa          Empresa?   @relation(fields: [empresaId], references: [id])
+
+  historial        Historial[]
+  citas            Cita[]
+  pagos            Pago[]
+  archivos         Archivo[]
+  etiquetas        Etiqueta[]
+  recordatorios    Recordatorio[]
+  tareaProxima     TareaProxima? @relation("clienteTarea")
+
+  eliminadoEn      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([vendedorId])
+  @@index([estado])
+  @@index([etapa])
+}
+
+model Empresa {
+  id            String   @id @default(cuid())
+  nombre        String
+  giro          String?
+  rfc           String?
+  sitioWeb      String?
+  telefono      String?
+  direccion     String?
+  numEmpleados  String?
+  notas         String?
+
+  clientes      Cliente[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Historial {
+  id            String   @id @default(cuid())
+  clienteId     String
+  cliente       Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  tipo          String
+  descripcion   String
+  detalles      String?
+
+  createdBy     String
+  createdByUser Usuario  @relation(fields: [createdBy], references: [id])
+
+  eliminadoEn   DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([clienteId])
+  @@index([createdBy])
+}
+
+model Cita {
+  id              String   @id @default(cuid())
+  clienteId       String
+  cliente         Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  vendedorId      String
+  vendedor        Usuario  @relation(fields: [vendedorId], references: [id])
+
+  fecha           DateTime
+  duracionMinutos Int      @default(30)
+
+  googleEventId   String?
+  googleMeetLink  String?
+
+  estado          String   @default("AGENDADA")
+  notas           String?
+
+  eliminadoEn     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clienteId])
+  @@index([vendedorId])
+  @@index([fecha])
+}
+
+model Pago {
+  id            String   @id @default(cuid())
+  clienteId     String
+  cliente       Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  vendedorId    String
+  vendedor      Usuario  @relation(fields: [vendedorId], references: [id])
+
+  monto         Float
+  metodo        String
+  estatus       String   @default("PENDIENTE")
+
+  fechaPago     DateTime?
+  fechaVencimiento DateTime?
+
+  concepto      String?
+  folio         String?
+
+  eliminadoEn   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clienteId])
+  @@index([vendedorId])
+  @@index([estatus])
+}
+
+model Archivo {
+  id            String   @id @default(cuid())
+  clienteId     String
+  cliente       Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  nombreOriginal String
+  tipoArchivo   String
+  tamanio       Int
+  contenido     Bytes
+
+  uploadedBy    String
+  uploadedByUser Usuario @relation(fields: [uploadedBy], references: [id])
+
+  eliminadoEn   DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([clienteId])
+}
+
+model Etiqueta {
+  id       String    @id @default(cuid())
+  nombre   String    @unique
+  color    String    @default("#7cc2e8")
+
+  clientes Cliente[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Plantilla {
+  id          String @id @default(cuid())
+  usuarioId   String
+  usuario     Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  nombre      String
+  tipo        String
+  contenido   String
+  esEstrella  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([usuarioId, nombre])
+}
+
+model TareaProxima {
+  id            String   @id @default(cuid())
+  clienteId     String   @unique
+  cliente       Cliente  @relation("clienteTarea", fields: [clienteId], references: [id], onDelete: Cascade)
+
+  descripcion   String
+  fecha         DateTime
+  completada    Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Recordatorio {
+  id          String   @id @default(cuid())
+  usuarioId   String
+  usuario     Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  clienteId   String?
+  cliente     Cliente? @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+
+  contenido   String
+  fecha       DateTime
+  completado  Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([usuarioId])
+  @@index([fecha])
+}
+
+model RegistroAuditoria {
+  id          String   @id @default(cuid())
+  usuarioId   String
+  usuario     Usuario  @relation(fields: [usuarioId], references: [id])
+
+  accion      String
+  recursoTipo String
+  recursoId   String
+  detalles    String?
+  ipAddress   String?
+
+  createdAt DateTime @default(now())
+
+  @@index([usuarioId])
+  @@index([createdAt])
+}
+
+model Configuracion {
+  id                String   @id @default("global")
+
+  nombreNegocio     String   @default("THALIA SALGADO / Empowering Sellers")
+  color             String   @default("#7cc2e8")
+  logo              String?
+  moneda            String   @default("MXN")
+  husoHorario       String   @default("America/Mexico_City")
+
+  horaInicio        String   @default("10:00")
+  horaFin           String   @default("18:00")
+  duracionCita      Int      @default(30)
+
+  metaMes           Float    @default(300000)
+
+  updatedAt DateTime @updatedAt
+}
+
+model MetaVendedor {
+  id          String   @id @default(cuid())
+  usuarioId   String   @unique
+  usuario     Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  metaMes     Float    @default(300000)
+  metaUnidad  String   @default("pesos")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ComisionVendedor {
+  id          String   @id @default(cuid())
+  usuarioId   String   @unique
+  usuario     Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  porcentaje  Float    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
