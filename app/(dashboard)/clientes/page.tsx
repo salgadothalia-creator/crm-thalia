@@ -1,60 +1,63 @@
 "use client";
 
-import React, { useState } from "react";
-import { Plus, Search } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Plus } from "lucide-react";
+import { Card, CardContent } from "@/components/Card";
 import { Button } from "@/components/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/Card";
-import { Input } from "@/components/Input";
 import { Badge } from "@/components/Badge";
-import { TEMPERATURAS, ETAPAS } from "@/lib/constants";
+import { Skeleton } from "@/components/Skeleton";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-// Mock data - será reemplazado con datos de la BD
-const mockClientes = [
-  {
-    id: "1",
-    nombre: "Juan Pérez",
-    email: "juan@example.com",
-    telefono: "+52 33 1234 5678",
-    etapa: "PROPUESTA_ENVIADA",
-    temperatura: "CALIENTE",
-    valor: 25000,
-    proximaAccionFecha: "2026-06-17",
-  },
-  {
-    id: "2",
-    nombre: "María García",
-    email: "maria@example.com",
-    telefono: "+52 55 9876 5432",
-    etapa: "CITA_AGENDADA",
-    temperatura: "TIBIO",
-    valor: 15000,
-    proximaAccionFecha: "2026-06-20",
-  },
-  {
-    id: "3",
-    nombre: "Carlos López",
-    email: "carlos@example.com",
-    telefono: "+52 81 1111 2222",
-    etapa: "NUEVO",
-    temperatura: "FRIO",
-    valor: 0,
-    proximaAccionFecha: "2026-06-18",
-  },
-];
+interface Cliente {
+  id: string;
+  nombre: string;
+  apellido: string;
+  telefono: string;
+  correo?: string;
+  etapa: string;
+  valor: number;
+  temperatura: string;
+  origen: string;
+  estado: string;
+  vendedor: { nombre: string };
+}
+
+const LABELS_ETAPA: Record<string, string> = {
+  NUEVO: "Nuevo",
+  INFORMACION_ENVIADA: "Info enviada",
+  CONTACTADO: "Contactado",
+  CITA_AGENDADA: "Cita agendada",
+  PROPUESTA_ENVIADA: "Propuesta enviada",
+};
 
 export default function ClientesPage() {
-  const [clientes] = useState(mockClientes);
-  const [filtro, setFiltro] = useState("");
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filtroEtapa, setFiltroEtapa] = useState<string>("");
+  const [filtroTemp, setFiltroTemp] = useState<string>("");
 
-  const etapasMap = Object.fromEntries(ETAPAS.map((e) => [e.id, e]));
+  useEffect(() => {
+    async function cargar() {
+      try {
+        const params = new URLSearchParams();
+        if (filtroEtapa) params.append("etapa", filtroEtapa);
+        if (filtroTemp) params.append("temperatura", filtroTemp);
 
-  const clientesFiltrados = clientes.filter(
-    (c) =>
-      c.nombre.toLowerCase().includes(filtro.toLowerCase()) ||
-      c.email.toLowerCase().includes(filtro.toLowerCase())
-  );
+        const res = await fetch(`/api/clientes?${params}`);
+        if (!res.ok) throw new Error("Error al cargar clientes");
+        const data = await res.json();
+        setClientes(data.clientes);
+      } catch (err) {
+        console.error("Error:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    cargar();
+  }, [filtroEtapa, filtroTemp]);
 
   return (
     <div className="space-y-6">
@@ -65,125 +68,100 @@ export default function ClientesPage() {
             Clientes
           </h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
-            Todas tus personas en un solo lugar
+            Todos tus contactos en un solo lugar
           </p>
         </div>
-        <Button variant="primary" icon={<Plus className="w-5 h-5" />}>
+        <Button className="flex items-center gap-2">
+          <Plus className="w-4 h-4" />
           Nuevo cliente
         </Button>
       </div>
 
-      {/* Filtro */}
-      <div className="flex gap-4">
-        <Input
-          placeholder="Buscar por nombre o email..."
-          value={filtro}
-          onChange={(e) => setFiltro(e.target.value)}
-          className="flex-1"
-        />
+      {/* Filtros */}
+      <div className="flex flex-col gap-4 md:flex-row">
+        <select
+          value={filtroEtapa}
+          onChange={(e) => setFiltroEtapa(e.target.value)}
+          className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-800 text-sm"
+        >
+          <option value="">Todas las etapas</option>
+          {Object.entries(LABELS_ETAPA).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={filtroTemp}
+          onChange={(e) => setFiltroTemp(e.target.value)}
+          className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-800 text-sm"
+        >
+          <option value="">Todas las temperaturas</option>
+          <option value="🔥">🔥 Caliente</option>
+          <option value="🟡">🟡 Tibio</option>
+          <option value="🔵">🔵 Frío</option>
+        </select>
       </div>
 
-      {/* Tabla de clientes */}
-      <Card>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800">
-                <tr>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
-                    Nombre
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
-                    Contacto
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
-                    Etapa
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
-                    Temperatura
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
-                    Valor
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
-                    Próx. Acción
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-slate-700">
-                {clientesFiltrados.map((cliente) => {
-                  const etapa = etapasMap[cliente.etapa];
-                  const temp = TEMPERATURAS[cliente.temperatura as keyof typeof TEMPERATURAS];
-                  return (
-                    <tr
-                      key={cliente.id}
-                      className="hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                    >
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
-                        {cliente.nombre}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                        <div>{cliente.email}</div>
-                        <div className="text-xs text-gray-500">{cliente.telefono}</div>
-                      </td>
-                      <td className="px-6 py-4 text-sm">
-                        {etapa && (
-                          <Badge variant="info">{etapa.label}</Badge>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-sm">
-                        <span className={temp?.color}>{temp?.label}</span>
-                      </td>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
-                        ${cliente.valor.toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                        {new Date(cliente.proximaAccionFecha).toLocaleDateString("es-MX")}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {clientesFiltrados.length === 0 && (
-            <div className="p-12 text-center">
-              <Search className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+      {/* Lista de clientes */}
+      <div className="space-y-3">
+        {loading ? (
+          <>
+            {[1, 2, 3, 4, 5].map((i) => (
+              <Card key={i}>
+                <CardContent className="pt-6">
+                  <Skeleton className="h-6 w-48 mb-2" />
+                  <Skeleton className="h-4 w-96" />
+                </CardContent>
+              </Card>
+            ))}
+          </>
+        ) : clientes.length === 0 ? (
+          <Card>
+            <CardContent className="pt-6 text-center">
               <p className="text-gray-600 dark:text-gray-400">
-                No encontré clientes con "{filtro}"
+                No hay clientes con estos filtros
               </p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-sm text-gray-600 dark:text-gray-400">Total de clientes</p>
-            <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-              {clientes.length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-sm text-gray-600 dark:text-gray-400">En negociación</p>
-            <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-              ${clientes.reduce((sum, c) => sum + c.valor, 0).toLocaleString()}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-sm text-gray-600 dark:text-gray-400">Calientes 🔥</p>
-            <p className="text-2xl font-bold text-red-600 mt-1">
-              {clientes.filter((c) => c.temperatura === "CALIENTE").length}
-            </p>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        ) : (
+          clientes.map((cliente) => (
+            <Link href={`/clientes/${cliente.id}`} key={cliente.id}>
+              <Card className="hover:shadow-md transition-shadow cursor-pointer">
+                <CardContent className="pt-6">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-gray-900 dark:text-white">
+                          {cliente.nombre} {cliente.apellido}
+                        </p>
+                        <span className="text-lg">{cliente.temperatura}</span>
+                      </div>
+                      <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                        {cliente.telefono} • {cliente.correo}
+                      </p>
+                      <div className="flex gap-2 mt-2 flex-wrap">
+                        <Badge variant="info">{LABELS_ETAPA[cliente.etapa]}</Badge>
+                        <Badge variant="gray" className="text-xs">
+                          {cliente.origen}
+                        </Badge>
+                        <span className="text-xs font-mono text-gray-600 dark:text-gray-400">
+                          ${cliente.valor.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        {cliente.vendedor.nombre}
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          ))
+        )}
       </div>
     </div>
   );
