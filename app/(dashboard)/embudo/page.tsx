@@ -1,99 +1,70 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
+import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/Card";
-import { Badge } from "@/components/Badge";
-import { ETAPAS, TEMPERATURAS } from "@/lib/constants";
+import { Skeleton } from "@/components/Skeleton";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-interface ClienteEnEmbudo {
+interface Cliente {
   id: string;
   nombre: string;
-  etapa: string;
-  valor: number;
+  apellido: string;
   temperatura: string;
-  proximaAccionFecha?: string;
-  diasSinMovimiento?: number;
+  valor: number;
 }
 
-// Mock data - distribuido por etapas
-const mockClientes: ClienteEnEmbudo[] = [
-  {
-    id: "1",
-    nombre: "Juan Pérez",
-    etapa: "PROPUESTA_ENVIADA",
-    valor: 25000,
-    temperatura: "CALIENTE",
-    proximaAccionFecha: "2026-06-17",
-  },
-  {
-    id: "2",
-    nombre: "María García",
-    etapa: "CITA_AGENDADA",
-    valor: 15000,
-    temperatura: "TIBIO",
-    proximaAccionFecha: "2026-06-20",
-  },
-  {
-    id: "3",
-    nombre: "Carlos López",
-    etapa: "NUEVO",
-    valor: 0,
-    temperatura: "FRIO",
-    proximaAccionFecha: "2026-06-18",
-  },
-  {
-    id: "4",
-    nombre: "Laura Martínez",
-    etapa: "INFO_ENVIADA",
-    valor: 8000,
-    temperatura: "TIBIO",
-    proximaAccionFecha: "2026-06-19",
-  },
-  {
-    id: "5",
-    nombre: "Roberto Sánchez",
-    etapa: "CONTACTADO",
-    valor: 12000,
-    temperatura: "CALIENTE",
-    proximaAccionFecha: "2026-06-17",
-  },
-  {
-    id: "6",
-    nombre: "Ana Rodríguez",
-    etapa: "PROPUESTA_ENVIADA",
-    valor: 35000,
-    temperatura: "CALIENTE",
-    proximaAccionFecha: "2026-06-16",
-    diasSinMovimiento: 3,
-  },
-];
+interface Etapa {
+  etapa: string;
+  cantidad: number;
+  dineroTotal: number;
+  clientes: Cliente[];
+}
+
+const LABELS_ETAPA: Record<string, string> = {
+  NUEVO: "Nuevo",
+  INFORMACION_ENVIADA: "Info enviada",
+  CONTACTADO: "Contactado",
+  CITA_AGENDADA: "Cita agendada",
+  PROPUESTA_ENVIADA: "Propuesta enviada",
+};
+
+const COLORES_ETAPA: Record<string, string> = {
+  NUEVO: "bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800",
+  INFORMACION_ENVIADA:
+    "bg-cyan-50 dark:bg-cyan-950/20 border-cyan-200 dark:border-cyan-800",
+  CONTACTADO:
+    "bg-purple-50 dark:bg-purple-950/20 border-purple-200 dark:border-purple-800",
+  CITA_AGENDADA:
+    "bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800",
+  PROPUESTA_ENVIADA:
+    "bg-orange-50 dark:bg-orange-950/20 border-orange-200 dark:border-orange-800",
+};
 
 export default function EmbudoPage() {
-  const [clientes, setClientes] = useState(mockClientes);
+  const [etapas, setEtapas] = useState<Etapa[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Agrupar clientes por etapa
-  const clientesPorEtapa = ETAPAS.reduce(
-    (acc, etapa) => {
-      acc[etapa.id] = clientes.filter((c) => c.etapa === etapa.id);
-      return acc;
-    },
-    {} as Record<string, ClienteEnEmbudo[]>
-  );
+  useEffect(() => {
+    async function cargar() {
+      try {
+        const res = await fetch("/api/embudo");
+        if (!res.ok) throw new Error("Error al cargar embudo");
+        const data = await res.json();
+        setEtapas(data);
+      } catch (err) {
+        console.error("Error:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
 
-  // Calcular suma por etapa
-  const sumaPorEtapa = Object.entries(clientesPorEtapa).reduce(
-    (acc, [etapa, clts]) => {
-      acc[etapa] = clts.reduce((sum, c) => sum + c.valor, 0);
-      return acc;
-    },
-    {} as Record<string, number>
-  );
+    cargar();
+  }, []);
 
-  const temp = (temp: string) =>
-    TEMPERATURAS[temp as keyof typeof TEMPERATURAS];
+  const totalDinero = etapas.reduce((sum, e) => sum + e.dineroTotal, 0);
+  const totalClientes = etapas.reduce((sum, e) => sum + e.cantidad, 0);
 
   return (
     <div className="space-y-6">
@@ -103,153 +74,114 @@ export default function EmbudoPage() {
           Embudo de ventas
         </h1>
         <p className="text-gray-600 dark:text-gray-400 mt-1">
-          Mueve a cada cliente hacia la venta
+          Visualiza el progreso de tus clientes
         </p>
       </div>
 
-      {/* Kanban */}
-      <div className="overflow-x-auto pb-6">
-        <div className="flex gap-6 min-w-max">
-          {ETAPAS.map((etapa) => {
-            const clientesEnEtapa = clientesPorEtapa[etapa.id];
-            const suma = sumaPorEtapa[etapa.id];
-
-            return (
-              <div
-                key={etapa.id}
-                className="flex flex-col w-80 flex-shrink-0"
-              >
-                {/* Encabezado de columna */}
-                <div className="mb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="font-semibold text-gray-900 dark:text-white">
-                      {etapa.label}
-                    </h3>
-                    <Badge variant="info">
-                      {clientesEnEtapa.length}
-                    </Badge>
-                  </div>
-                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                    ${suma.toLocaleString()}
-                  </p>
-                </div>
-
-                {/* Columna de tarjetas */}
-                <div className="flex-1 space-y-3 bg-gray-50 dark:bg-slate-800 rounded-lg p-4 min-h-[600px]">
-                  {clientesEnEtapa.length > 0 ? (
-                    clientesEnEtapa.map((cliente) => {
-                      const t = temp(cliente.temperatura);
-                      return (
-                        <Link
-                          key={cliente.id}
-                          href={`/clientes/${cliente.id}`}
-                          className="block"
-                        >
-                          <Card className="cursor-pointer hover:shadow-lg hover:scale-102 transition-all">
-                            <CardContent className="p-4 space-y-3">
-                              {/* Nombre */}
-                              <div>
-                                <p className="font-medium text-gray-900 dark:text-white truncate">
-                                  {cliente.nombre}
-                                </p>
-                              </div>
-
-                              {/* Temperatura */}
-                              <div className="flex items-center gap-2">
-                                <span className={`text-sm font-medium ${t?.color}`}>
-                                  {t?.label}
-                                </span>
-                              </div>
-
-                              {/* Valor */}
-                              {cliente.valor > 0 && (
-                                <p className="text-sm font-semibold text-gray-900 dark:text-white">
-                                  ${cliente.valor.toLocaleString()}
-                                </p>
-                              )}
-
-                              {/* Estancado */}
-                              {cliente.diasSinMovimiento && (
-                                <div className="text-xs text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 p-2 rounded">
-                                  🕒 {cliente.diasSinMovimiento} días sin avanzar
-                                </div>
-                              )}
-
-                              {/* Próx. acción */}
-                              {cliente.proximaAccionFecha && (
-                                <p className="text-xs text-gray-500 dark:text-gray-400">
-                                  Próx. 📅{" "}
-                                  {new Date(
-                                    cliente.proximaAccionFecha
-                                  ).toLocaleDateString("es-MX")}
-                                </p>
-                              )}
-                            </CardContent>
-                          </Card>
-                        </Link>
-                      );
-                    })
-                  ) : (
-                    <div className="flex items-center justify-center h-32 text-center">
-                      <p className="text-sm text-gray-500 dark:text-gray-400">
-                        Sin clientes
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+      {/* Métricas */}
+      {!loading && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Dinero en negociación
+              </p>
+              <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
+                ${totalDinero.toLocaleString()}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Clientes activos
+              </p>
+              <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
+                {totalClientes}
+              </p>
+            </CardContent>
+          </Card>
         </div>
+      )}
+
+      {/* Embudo */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        {loading ? (
+          <>
+            {[1, 2, 3, 4, 5].map((i) => (
+              <Card key={i}>
+                <CardContent className="pt-6">
+                  <Skeleton className="h-6 w-24 mb-4" />
+                  <Skeleton className="h-12 w-full mb-4" />
+                  {[1, 2].map((j) => (
+                    <Skeleton key={j} className="h-20 w-full mb-2" />
+                  ))}
+                </CardContent>
+              </Card>
+            ))}
+          </>
+        ) : (
+          etapas.map((etapa) => (
+            <Card
+              key={etapa.etapa}
+              className={`${COLORES_ETAPA[etapa.etapa]} border-2`}
+            >
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">
+                  {LABELS_ETAPA[etapa.etapa]}
+                </CardTitle>
+                <div className="flex items-baseline gap-2 mt-2">
+                  <span className="text-2xl font-bold text-gray-900 dark:text-white">
+                    {etapa.cantidad}
+                  </span>
+                  <span className="text-xs text-gray-600 dark:text-gray-400">
+                    {etapa.cantidad === 1 ? "cliente" : "clientes"}
+                  </span>
+                </div>
+                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mt-2">
+                  ${etapa.dineroTotal.toLocaleString()}
+                </p>
+              </CardHeader>
+
+              <CardContent className="space-y-2">
+                {etapa.clientes.length === 0 ? (
+                  <p className="text-sm text-gray-600 dark:text-gray-400 text-center py-4">
+                    Sin clientes
+                  </p>
+                ) : (
+                  etapa.clientes.map((cliente) => (
+                    <Link href={`/clientes/${cliente.id}`} key={cliente.id}>
+                      <div className="p-3 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow cursor-pointer">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-gray-900 dark:text-white text-sm truncate">
+                              {cliente.nombre} {cliente.apellido}
+                            </p>
+                            <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                              ${cliente.valor.toLocaleString()}
+                            </p>
+                          </div>
+                          <span className="text-lg flex-shrink-0">
+                            {cliente.temperatura}
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          ))
+        )}
       </div>
 
-      {/* Resumen */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Valor total del embudo</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                En negociación
-              </p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-                ${clientes.reduce((sum, c) => sum + c.valor, 0).toLocaleString()}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                Total de clientes
-              </p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-                {clientes.length}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                Clientes calientes 🔥
-              </p>
-              <p className="text-2xl font-bold text-red-600 mt-1">
-                {clientes.filter((c) => c.temperatura === "CALIENTE").length}
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Próximas mejoras */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Próximas mejoras</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="text-sm text-gray-600 dark:text-gray-400 space-y-2">
-            <li>✓ Arrastrar y soltar clientes entre columnas</li>
-            <li>✓ Indicadores de clientes estancados</li>
-            <li>✓ Filtros por temperatura y valor</li>
-            <li>✓ Automatización de movimientos</li>
-          </ul>
+      {/* Info */}
+      <Card className="bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800">
+        <CardContent className="pt-6">
+          <p className="text-sm text-blue-700 dark:text-blue-300">
+            💡 <strong>Tip:</strong> Haz clic en un cliente para abrir su
+            expediente y cambiar su etapa, temperatura u otra información.
+          </p>
         </CardContent>
       </Card>
     </div>

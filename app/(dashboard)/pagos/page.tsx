@@ -1,96 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Check, Clock, AlertCircle, Download, Plus } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/Card";
-import { Badge } from "@/components/Badge";
+import { Skeleton } from "@/components/Skeleton";
 
 export const dynamic = "force-dynamic";
 
 interface Pago {
   id: string;
   clienteId: string;
-  cliente: string;
+  cliente: { nombre: string; apellido?: string };
   monto: number;
-  metodo: "TRANSFERENCIA" | "TARJETA" | "LIGA_PAGO" | "DEPOSITO";
-  estado: "PAGADO" | "VENCIDO" | "PENDIENTE" | "PARCIAL";
-  fecha: string;
-  vencimiento: string;
-  referencia: string;
+  metodo: string;
+  estatus: "PAGADO" | "VENCIDO" | "PENDIENTE" | "PARCIAL";
+  fechaPago?: Date;
+  fechaVencimiento?: Date;
+  concepto?: string;
+  folio?: string;
+  createdAt: Date;
 }
 
-const mockPagos: Pago[] = [
-  {
-    id: "P001",
-    clienteId: "1",
-    cliente: "Juan Pérez",
-    monto: 25000,
-    metodo: "TRANSFERENCIA",
-    estado: "PAGADO",
-    fecha: "2026-06-10",
-    vencimiento: "2026-06-15",
-    referencia: "REF-001-JP",
-  },
-  {
-    id: "P002",
-    clienteId: "2",
-    cliente: "Ana Rodríguez",
-    monto: 35000,
-    metodo: "TARJETA",
-    estado: "VENCIDO",
-    fecha: "2026-06-05",
-    vencimiento: "2026-06-10",
-    referencia: "REF-002-AR",
-  },
-  {
-    id: "P003",
-    clienteId: "3",
-    cliente: "Carlos López",
-    monto: 15000,
-    metodo: "DEPOSITO",
-    estado: "PAGADO",
-    fecha: "2026-06-12",
-    vencimiento: "2026-06-20",
-    referencia: "REF-003-CL",
-  },
-  {
-    id: "P004",
-    clienteId: "1",
-    cliente: "Juan Pérez",
-    monto: 12000,
-    metodo: "TRANSFERENCIA",
-    estado: "PENDIENTE",
-    fecha: "2026-06-15",
-    vencimiento: "2026-06-22",
-    referencia: "REF-004-JP",
-  },
-  {
-    id: "P005",
-    clienteId: "4",
-    cliente: "Laura Martínez",
-    monto: 8000,
-    metodo: "LIGA_PAGO",
-    estado: "PAGADO",
-    fecha: "2026-06-14",
-    vencimiento: "2026-06-18",
-    referencia: "REF-005-LM",
-  },
-  {
-    id: "P006",
-    clienteId: "2",
-    cliente: "Ana Rodríguez",
-    monto: 15000,
-    metodo: "TRANSFERENCIA",
-    estado: "VENCIDO",
-    fecha: "2026-06-01",
-    vencimiento: "2026-06-08",
-    referencia: "REF-006-AR-ABONO",
-  },
-];
-
-const getStatusIcon = (estado: string) => {
-  switch (estado) {
+const getStatusIcon = (estatus: string) => {
+  switch (estatus) {
     case "PAGADO":
       return <Check className="w-4 h-4 text-green-600" />;
     case "VENCIDO":
@@ -104,8 +37,8 @@ const getStatusIcon = (estado: string) => {
   }
 };
 
-const getStatusColor = (estado: string) => {
-  switch (estado) {
+const getStatusColor = (estatus: string) => {
+  switch (estatus) {
     case "PAGADO":
       return "bg-green-100 dark:bg-green-900/30 text-green-900 dark:text-green-200";
     case "VENCIDO":
@@ -135,29 +68,47 @@ const getMetodoIcon = (metodo: string) => {
 };
 
 export default function PagosPage() {
-  const [pagos] = useState(mockPagos);
+  const [pagos, setPagos] = useState<Pago[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filtro, setFiltro] = useState("TODOS");
   const [busqueda, setBusqueda] = useState("");
 
-  // Filtrar pagos
+  useEffect(() => {
+    const cargarPagos = async () => {
+      try {
+        const params = new URLSearchParams();
+        if (filtro !== "TODOS") params.append("estatus", filtro);
+
+        const res = await fetch(`/api/pagos?${params}`);
+        if (!res.ok) throw new Error("Error al cargar pagos");
+        const data = await res.json();
+        setPagos(data);
+      } catch (err) {
+        console.error("Error:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    cargarPagos();
+  }, [filtro]);
+
+  // Filtrar pagos por búsqueda
   const pagosFiltrados = pagos.filter((p) => {
-    const coincideBusqueda =
-      p.cliente.toLowerCase().includes(busqueda.toLowerCase()) ||
-      p.referencia.toLowerCase().includes(busqueda.toLowerCase());
-    const coincideFiltro =
-      filtro === "TODOS" || p.estado === filtro;
-    return coincideBusqueda && coincideFiltro;
+    const nombreCliente = `${p.cliente.nombre} ${p.cliente.apellido || ""}`.toLowerCase();
+    const coincideBusqueda = nombreCliente.includes(busqueda.toLowerCase());
+    return coincideBusqueda;
   });
 
   // Calcular resumen
   const totalCobrado = pagos
-    .filter((p) => p.estado === "PAGADO")
+    .filter((p) => p.estatus === "PAGADO")
     .reduce((sum, p) => sum + p.monto, 0);
   const totalVencido = pagos
-    .filter((p) => p.estado === "VENCIDO")
+    .filter((p) => p.estatus === "VENCIDO")
     .reduce((sum, p) => sum + p.monto, 0);
   const totalPendiente = pagos
-    .filter((p) => p.estado === "PENDIENTE" || p.estado === "PARCIAL")
+    .filter((p) => p.estatus === "PENDIENTE" || p.estatus === "PARCIAL")
     .reduce((sum, p) => sum + p.monto, 0);
 
   return (
@@ -179,108 +130,89 @@ export default function PagosPage() {
       </div>
 
       {/* Resumen */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-xs text-gray-600 dark:text-gray-400 uppercase font-semibold">
-                  Cobrado
-                </p>
-                <p className="text-2xl font-bold text-green-600 mt-2">
-                  ${totalCobrado.toLocaleString()}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                  {pagos.filter((p) => p.estado === "PAGADO").length} pagos
-                </p>
+      {!loading && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 uppercase font-semibold">
+                    Cobrado
+                  </p>
+                  <p className="text-2xl font-bold text-green-600 mt-2">
+                    ${totalCobrado.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+                    {pagos.filter((p) => p.estatus === "PAGADO").length} pagos
+                  </p>
+                </div>
+                <Check className="w-6 h-6 text-green-600" />
               </div>
-              <Check className="w-6 h-6 text-green-600" />
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-xs text-gray-600 dark:text-gray-400 uppercase font-semibold">
-                  Vencido
-                </p>
-                <p className="text-2xl font-bold text-red-600 mt-2">
-                  ${totalVencido.toLocaleString()}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                  {pagos.filter((p) => p.estado === "VENCIDO").length} pagos
-                </p>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 uppercase font-semibold">
+                    Vencido
+                  </p>
+                  <p className="text-2xl font-bold text-red-600 mt-2">
+                    ${totalVencido.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+                    {pagos.filter((p) => p.estatus === "VENCIDO").length} pagos
+                  </p>
+                </div>
+                <AlertCircle className="w-6 h-6 text-red-600" />
               </div>
-              <AlertCircle className="w-6 h-6 text-red-600" />
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-xs text-gray-600 dark:text-gray-400 uppercase font-semibold">
-                  Por cobrar
-                </p>
-                <p className="text-2xl font-bold text-yellow-600 mt-2">
-                  ${totalPendiente.toLocaleString()}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                  {pagos.filter((p) => p.estado === "PENDIENTE" || p.estado === "PARCIAL").length} pagos
-                </p>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 uppercase font-semibold">
+                    Por cobrar
+                  </p>
+                  <p className="text-2xl font-bold text-yellow-600 mt-2">
+                    ${totalPendiente.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+                    {pagos.filter((p) => p.estatus === "PENDIENTE" || p.estatus === "PARCIAL").length} pagos
+                  </p>
+                </div>
+                <Clock className="w-6 h-6 text-yellow-600" />
               </div>
-              <Clock className="w-6 h-6 text-yellow-600" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Filtros */}
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setFiltro("TODOS")}
-            className={`px-4 py-2 rounded-lg transition-colors text-sm font-medium ${
-              filtro === "TODOS"
-                ? "bg-blue-600 text-white"
-                : "bg-gray-200 dark:bg-slate-700 text-gray-900 dark:text-white hover:bg-gray-300 dark:hover:bg-slate-600"
-            }`}
-          >
-            Todos
-          </button>
-          <button
-            onClick={() => setFiltro("PAGADO")}
-            className={`px-4 py-2 rounded-lg transition-colors text-sm font-medium ${
-              filtro === "PAGADO"
-                ? "bg-green-600 text-white"
-                : "bg-gray-200 dark:bg-slate-700 text-gray-900 dark:text-white hover:bg-gray-300 dark:hover:bg-slate-600"
-            }`}
-          >
-            Pagados
-          </button>
-          <button
-            onClick={() => setFiltro("VENCIDO")}
-            className={`px-4 py-2 rounded-lg transition-colors text-sm font-medium ${
-              filtro === "VENCIDO"
-                ? "bg-red-600 text-white"
-                : "bg-gray-200 dark:bg-slate-700 text-gray-900 dark:text-white hover:bg-gray-300 dark:hover:bg-slate-600"
-            }`}
-          >
-            Vencidos
-          </button>
-          <button
-            onClick={() => setFiltro("PENDIENTE")}
-            className={`px-4 py-2 rounded-lg transition-colors text-sm font-medium ${
-              filtro === "PENDIENTE"
-                ? "bg-yellow-600 text-white"
-                : "bg-gray-200 dark:bg-slate-700 text-gray-900 dark:text-white hover:bg-gray-300 dark:hover:bg-slate-600"
-            }`}
-          >
-            Pendientes
-          </button>
+          {["TODOS", "PAGADO", "VENCIDO", "PENDIENTE"].map((estado) => (
+            <button
+              key={estado}
+              onClick={() => setFiltro(estado)}
+              className={`px-4 py-2 rounded-lg transition-colors text-sm font-medium ${
+                filtro === estado
+                  ? estado === "TODOS"
+                    ? "bg-blue-600 text-white"
+                    : estado === "PAGADO"
+                    ? "bg-green-600 text-white"
+                    : estado === "VENCIDO"
+                    ? "bg-red-600 text-white"
+                    : "bg-yellow-600 text-white"
+                  : "bg-gray-200 dark:bg-slate-700 text-gray-900 dark:text-white hover:bg-gray-300 dark:hover:bg-slate-600"
+              }`}
+            >
+              {estado === "TODOS" ? "Todos" : estado === "PAGADO" ? "Pagados" : estado === "VENCIDO" ? "Vencidos" : "Pendientes"}
+            </button>
+          ))}
         </div>
 
         <input
@@ -294,7 +226,19 @@ export default function PagosPage() {
 
       {/* Lista de pagos */}
       <div className="space-y-3">
-        {pagosFiltrados.length > 0 ? (
+        {loading ? (
+          <>
+            {[1, 2, 3, 4, 5].map((i) => (
+              <Card key={i}>
+                <CardContent className="p-4">
+                  <Skeleton className="h-6 w-48 mb-2" />
+                  <Skeleton className="h-4 w-96 mb-2" />
+                  <Skeleton className="h-4 w-full" />
+                </CardContent>
+              </Card>
+            ))}
+          </>
+        ) : pagosFiltrados.length > 0 ? (
           pagosFiltrados.map((pago) => (
             <Card key={pago.id}>
               <CardContent className="p-4">
@@ -305,11 +249,11 @@ export default function PagosPage() {
                         href={`/clientes/${pago.clienteId}`}
                         className="font-semibold text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400"
                       >
-                        {pago.cliente}
+                        {pago.cliente.nombre} {pago.cliente.apellido || ""}
                       </Link>
-                      <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium ${getStatusColor(pago.estado)}`}>
-                        {getStatusIcon(pago.estado)}
-                        {pago.estado}
+                      <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium ${getStatusColor(pago.estatus)}`}>
+                        {getStatusIcon(pago.estatus)}
+                        {pago.estatus}
                       </span>
                     </div>
 
@@ -333,11 +277,13 @@ export default function PagosPage() {
                     </div>
 
                     <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                      <span>Ref: {pago.referencia}</span>
+                      <span>{pago.folio ? `Ref: ${pago.folio}` : ""}</span>
                       <span>
-                        {pago.estado === "PAGADO"
-                          ? `Pagado: ${new Date(pago.fecha).toLocaleDateString("es-MX")}`
-                          : `Vence: ${new Date(pago.vencimiento).toLocaleDateString("es-MX")}`}
+                        {pago.estatus === "PAGADO" && pago.fechaPago
+                          ? `Pagado: ${new Date(pago.fechaPago).toLocaleDateString("es-MX")}`
+                          : pago.fechaVencimiento
+                          ? `Vence: ${new Date(pago.fechaVencimiento).toLocaleDateString("es-MX")}`
+                          : ""}
                       </span>
                     </div>
                   </div>
