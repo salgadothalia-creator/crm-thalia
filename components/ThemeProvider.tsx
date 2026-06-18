@@ -12,6 +12,19 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+function mapDbThemeToLocal(dbTheme: string | null): Theme {
+  if (!dbTheme) return "auto";
+  if (dbTheme === "CLARO") return "light";
+  if (dbTheme === "OSCURO") return "dark";
+  return "auto";
+}
+
+function mapLocalThemeToDb(theme: Theme): string {
+  if (theme === "light") return "CLARO";
+  if (theme === "dark") return "OSCURO";
+  return "AUTOMATICO";
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>("auto");
   const [isDark, setIsDark] = useState(false);
@@ -19,19 +32,41 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMounted(true);
-    const saved = (localStorage.getItem("theme") as Theme) || "auto";
-    setTheme(saved);
+    const initTheme = async () => {
+      try {
+        const res = await fetch("/api/usuario/tema");
+        if (res.ok) {
+          const { tema } = await res.json();
+          const localTheme = mapDbThemeToLocal(tema);
+          setTheme(localTheme);
+          localStorage.setItem("theme", localTheme);
 
-    const isDarkMode =
-      saved === "dark" ||
-      (saved === "auto" &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches);
+          const isDarkMode =
+            localTheme === "dark" ||
+            (localTheme === "auto" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
 
-    setIsDark(isDarkMode);
-    document.documentElement.classList.toggle("dark", isDarkMode);
+          setIsDark(isDarkMode);
+          document.documentElement.classList.toggle("dark", isDarkMode);
+        }
+      } catch {
+        const saved = (localStorage.getItem("theme") as Theme) || "auto";
+        setTheme(saved);
+
+        const isDarkMode =
+          saved === "dark" ||
+          (saved === "auto" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+
+        setIsDark(isDarkMode);
+        document.documentElement.classList.toggle("dark", isDarkMode);
+      }
+    };
+
+    initTheme();
   }, []);
 
-  const updateTheme = (newTheme: Theme) => {
+  const updateTheme = async (newTheme: Theme) => {
     setTheme(newTheme);
     localStorage.setItem("theme", newTheme);
 
@@ -42,6 +77,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     setIsDark(isDarkMode);
     document.documentElement.classList.toggle("dark", isDarkMode);
+
+    try {
+      await fetch("/api/usuario/tema", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tema: mapLocalThemeToDb(newTheme) }),
+      });
+    } catch (error) {
+      console.error("Error saving theme:", error);
+    }
   };
 
   useEffect(() => {
