@@ -1,266 +1,299 @@
 "use client";
 
-import React from "react";
-import { ArrowLeft, Phone, Mail, Building2, Calendar, DollarSign } from "lucide-react";
-import Link from "next/link";
+import React, { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/Card";
-import { Badge } from "@/components/Badge";
 import { Button } from "@/components/Button";
-import { TEMPERATURAS, ETAPAS } from "@/lib/constants";
+import { Input } from "@/components/Input";
+import { Badge } from "@/components/Badge";
+import { Skeleton } from "@/components/Skeleton";
+import { ArrowLeft, MessageCircle, Mail } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-// Mock data
-const mockCliente = {
-  id: "1",
-  nombre: "Juan Pérez",
-  apellido: "García",
-  email: "juan@example.com",
-  telefono: "+52 33 1234 5678",
-  whatsapp: "5233312345678",
-  etapa: "PROPUESTA_ENVIADA",
-  temperatura: "CALIENTE",
-  valor: 25000,
-  objecion: "Está un poco caro",
-  origen: "Instagram",
-  proximaAccion: "Seguimiento de propuesta",
-  proximaAccionFecha: "2026-06-17",
-  empresa: "Empresa XYZ",
-  giro: "Tecnología",
-  ultimoContacto: "2026-06-15",
-  historial: [
-    {
-      id: "1",
-      fecha: "2026-06-15",
-      tipo: "LLAMADA",
-      descripcion: "Llamada de seguimiento",
-      usuario: "Thalía Salgado",
-    },
-    {
-      id: "2",
-      fecha: "2026-06-13",
-      tipo: "EMAIL",
-      descripcion: "Enviada propuesta",
-      usuario: "Thalía Salgado",
-    },
-    {
-      id: "3",
-      fecha: "2026-06-10",
-      tipo: "MENSAJE",
-      descripcion: "Primer contacto por WhatsApp",
-      usuario: "Thalía Salgado",
-    },
-  ],
-  pagos: [
-    {
-      id: "1",
-      monto: 25000,
-      metodo: "TRANSFERENCIA",
-      estatus: "PENDIENTE",
-      fecha: "2026-06-20",
-    },
-  ],
+interface Cliente {
+  id: string;
+  nombre: string;
+  apellido: string;
+  telefono: string;
+  correo?: string;
+  etapa: string;
+  valor: number;
+  temperatura: string;
+  origen: string;
+  objecion?: string;
+  proximaAccion?: string;
+  proximaAccionFecha?: string;
+  vendedor: { nombre: string };
+  historial: any[];
+  pagos: any[];
+}
+
+const LABELS_ETAPA: Record<string, string> = {
+  NUEVO: "Nuevo",
+  INFORMACION_ENVIADA: "Info enviada",
+  CONTACTADO: "Contactado",
+  CITA_AGENDADA: "Cita agendada",
+  PROPUESTA_ENVIADA: "Propuesta enviada",
 };
 
-export default function ClientePage({ params }: { params: { id: string } }) {
-  const etapasMap = Object.fromEntries(ETAPAS.map((e) => [e.id, e]));
-  const etapa = etapasMap[mockCliente.etapa];
-  const temp = TEMPERATURAS[mockCliente.temperatura as keyof typeof TEMPERATURAS];
+export default function ClienteDetailPage() {
+  const router = useRouter();
+  const params = useParams();
+  const clienteId = params.id as string;
+
+  const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [editando, setEditando] = useState(false);
+  const [form, setForm] = useState<Partial<Cliente>>({});
+
+  useEffect(() => {
+    async function cargar() {
+      try {
+        const res = await fetch(`/api/clientes/${clienteId}`);
+        if (!res.ok) throw new Error("Error al cargar");
+        const data = await res.json();
+        setCliente(data);
+        setForm(data);
+      } catch (err) {
+        console.error("Error:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    cargar();
+  }, [clienteId]);
+
+  const handleGuardar = async () => {
+    try {
+      const res = await fetch(`/api/clientes/${clienteId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) throw new Error("Error al guardar");
+      const data = await res.json();
+      setCliente(data);
+      setEditando(false);
+    } catch (err) {
+      console.error("Error:", err);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-20" />
+        <Skeleton className="h-96 w-full" />
+      </div>
+    );
+  }
+
+  if (!cliente) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <p>Cliente no encontrado</p>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <Link
-        href="/clientes"
-        className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Volver a clientes
-      </Link>
-
-      {/* Cliente info */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-            {mockCliente.nombre} {mockCliente.apellido}
-          </h1>
-          <div className="flex items-center gap-3 mt-2">
-            {etapa && (
-              <Badge variant="info">{etapa.label}</Badge>
-            )}
-            <span className={`text-sm font-medium ${temp?.color}`}>
-              {temp?.label}
-            </span>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" icon={<Phone className="w-5 h-5" />}>
-            WhatsApp
-          </Button>
-          <Button variant="secondary" icon={<Mail className="w-5 h-5" />}>
-            Email
-          </Button>
-        </div>
+      <div className="flex items-center justify-between">
+        <Button
+          onClick={() => router.back()}
+          className="flex items-center gap-2 bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-300"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Volver
+        </Button>
+        <Button onClick={() => setEditando(!editando)}>
+          {editando ? "Cancelar" : "Editar"}
+        </Button>
       </div>
 
-      {/* Main grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Lado izquierdo - Info principal */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Contacto */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Información de contacto</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center gap-3">
-                <Mail className="w-5 h-5 text-gray-400" />
-                <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Email</p>
-                  <p className="text-gray-900 dark:text-white">{mockCliente.email}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <Phone className="w-5 h-5 text-gray-400" />
-                <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Teléfono</p>
-                  <p className="text-gray-900 dark:text-white">{mockCliente.telefono}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Empresa */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Empresa</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center gap-3">
-                <Building2 className="w-5 h-5 text-gray-400" />
-                <div className="flex-1">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Nombre</p>
-                  <p className="text-gray-900 dark:text-white">{mockCliente.empresa}</p>
-                </div>
+      {/* Información principal */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-lg">
+                {cliente.nombre[0]}{cliente.apellido?.[0] || ""}
               </div>
               <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Giro</p>
-                <p className="text-gray-900 dark:text-white">{mockCliente.giro}</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Historial */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Historial</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {mockCliente.historial.map((evento) => (
-                  <div
-                    key={evento.id}
-                    className="pb-4 border-b border-gray-200 dark:border-slate-700 last:border-b-0 last:pb-0"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="w-2 h-2 rounded-full bg-blue-600 mt-2 flex-shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 dark:text-white">
-                          {evento.descripcion}
-                        </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                          {new Date(evento.fecha).toLocaleDateString("es-MX")} · {evento.usuario}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Lado derecho - Resumen */}
-        <div className="space-y-6">
-          {/* Próxima acción */}
-          <Card className="border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-900/20">
-            <CardContent className="pt-6">
-              <p className="text-sm text-blue-900 dark:text-blue-200 font-medium">
-                Próxima acción
-              </p>
-              <p className="text-blue-900 dark:text-blue-100 font-semibold mt-2">
-                {mockCliente.proximaAccion}
-              </p>
-              <div className="flex items-center gap-2 mt-3 text-sm text-blue-800 dark:text-blue-300">
-                <Calendar className="w-4 h-4" />
-                {new Date(mockCliente.proximaAccionFecha).toLocaleDateString("es-MX")}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Objeción */}
-          {mockCliente.objecion && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">Objeción principal</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-900 dark:text-white">
-                  "{mockCliente.objecion}"
+                <CardTitle>
+                  {cliente.nombre} {cliente.apellido}
+                </CardTitle>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  {cliente.vendedor.nombre}
                 </p>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-3xl">{cliente.temperatura}</p>
+              <Badge variant="info">{LABELS_ETAPA[cliente.etapa]}</Badge>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {editando ? (
+            <div className="space-y-4">
+              <Input
+                label="Nombre"
+                value={form.nombre || ""}
+                onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+              />
+              <Input
+                label="Apellido"
+                value={form.apellido || ""}
+                onChange={(e) => setForm({ ...form, apellido: e.target.value })}
+              />
+              <Input
+                label="Teléfono"
+                value={form.telefono || ""}
+                onChange={(e) => setForm({ ...form, telefono: e.target.value })}
+              />
+              <Input
+                label="Correo"
+                type="email"
+                value={form.correo || ""}
+                onChange={(e) => setForm({ ...form, correo: e.target.value })}
+              />
+              <Input
+                label="Valor estimado"
+                type="number"
+                value={form.valor || 0}
+                onChange={(e) => setForm({ ...form, valor: parseFloat(e.target.value) })}
+              />
+              <select
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-800"
+                value={form.temperatura || ""}
+                onChange={(e) => setForm({ ...form, temperatura: e.target.value })}
+              >
+                <option value="🔥">🔥 Caliente</option>
+                <option value="🟡">🟡 Tibio</option>
+                <option value="🔵">🔵 Frío</option>
+              </select>
+              <Button onClick={handleGuardar} className="w-full">
+                Guardar cambios
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 uppercase font-semibold">
+                  Teléfono
+                </p>
+                <p className="font-semibold">{cliente.telefono}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 uppercase font-semibold">
+                  Correo
+                </p>
+                <p className="font-semibold">{cliente.correo || "—"}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 uppercase font-semibold">
+                  Valor estimado
+                </p>
+                <p className="font-semibold">${cliente.valor.toLocaleString()}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 uppercase font-semibold">
+                  Origen
+                </p>
+                <p className="font-semibold">{cliente.origen}</p>
+              </div>
+            </div>
           )}
 
-          {/* Valor */}
-          <Card>
-            <CardContent className="pt-6">
-              <p className="text-sm text-gray-600 dark:text-gray-400">Valor estimado</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white mt-2">
-                ${mockCliente.valor.toLocaleString()}
-              </p>
-            </CardContent>
-          </Card>
+          {/* Botones de contacto */}
+          <div className="flex gap-2 pt-4">
+            <a
+              href={`https://wa.me/${cliente.telefono}?text=Hola%20${cliente.nombre},%20¿Cómo%20estás?`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-semibold transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              WhatsApp
+            </a>
+            {cliente.correo && (
+              <a
+                href={`mailto:${cliente.correo}`}
+                className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-semibold transition-colors"
+              >
+                <Mail className="w-4 h-4" />
+                Correo
+              </a>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
-          {/* Origen */}
-          <Card>
-            <CardContent className="pt-6">
-              <p className="text-sm text-gray-600 dark:text-gray-400">Origen</p>
-              <p className="text-gray-900 dark:text-white font-medium mt-2">
-                {mockCliente.origen}
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* Pagos */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Pagos</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {mockCliente.pagos.map((pago) => (
-                <div key={pago.id} className="pb-3 border-b border-gray-200 dark:border-slate-700 last:border-b-0 last:pb-0">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">
-                        ${pago.monto.toLocaleString()}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {pago.metodo}
-                      </p>
-                    </div>
-                    <Badge
-                      variant={pago.estatus === "PAGADO" ? "success" : "warning"}
-                    >
-                      {pago.estatus}
-                    </Badge>
-                  </div>
+      {/* Historial */}
+      {cliente.historial.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Historial</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 max-h-96 overflow-y-auto">
+              {cliente.historial.map((h) => (
+                <div
+                  key={h.id}
+                  className="text-sm border-l-2 border-indigo-300 pl-3 py-1"
+                >
+                  <p className="font-semibold text-gray-900 dark:text-white">
+                    {h.tipo}
+                  </p>
+                  <p className="text-gray-600 dark:text-gray-400">
+                    {h.descripcion}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {new Date(h.createdAt).toLocaleDateString("es-MX")}
+                  </p>
                 </div>
               ))}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Pagos */}
+      {cliente.pagos.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Pagos</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {cliente.pagos.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-900 rounded"
+                >
+                  <div>
+                    <p className="font-semibold">${p.monto.toLocaleString()}</p>
+                    <p className="text-xs text-gray-600 dark:text-gray-400">
+                      {p.metodo} — {p.estatus}
+                    </p>
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    {p.fechaPago
+                      ? new Date(p.fechaPago).toLocaleDateString("es-MX")
+                      : "Pendiente"}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
