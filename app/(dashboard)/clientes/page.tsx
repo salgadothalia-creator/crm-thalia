@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { Badge } from "@/components/Badge";
 import { Skeleton } from "@/components/Skeleton";
+import { ModalCrearCliente } from "@/components/ModalCrearCliente";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -37,26 +38,28 @@ export default function ClientesPage() {
   const [loading, setLoading] = useState(true);
   const [filtroEtapa, setFiltroEtapa] = useState<string>("");
   const [filtroTemp, setFiltroTemp] = useState<string>("");
+  const [modalAbierto, setModalAbierto] = useState(false);
+
+  const cargarClientes = async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (filtroEtapa) params.append("etapa", filtroEtapa);
+      if (filtroTemp) params.append("temperatura", filtroTemp);
+
+      const res = await fetch(`/api/clientes?${params}`);
+      if (!res.ok) throw new Error("Error al cargar clientes");
+      const data = await res.json();
+      setClientes(data.clientes);
+    } catch (err) {
+      console.error("Error:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    async function cargar() {
-      try {
-        const params = new URLSearchParams();
-        if (filtroEtapa) params.append("etapa", filtroEtapa);
-        if (filtroTemp) params.append("temperatura", filtroTemp);
-
-        const res = await fetch(`/api/clientes?${params}`);
-        if (!res.ok) throw new Error("Error al cargar clientes");
-        const data = await res.json();
-        setClientes(data.clientes);
-      } catch (err) {
-        console.error("Error:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    cargar();
+    cargarClientes();
   }, [filtroEtapa, filtroTemp]);
 
   return (
@@ -71,7 +74,10 @@ export default function ClientesPage() {
             Todos tus contactos en un solo lugar
           </p>
         </div>
-        <Button className="flex items-center gap-2">
+        <Button
+          onClick={() => setModalAbierto(true)}
+          className="flex items-center gap-2"
+        >
           <Plus className="w-4 h-4" />
           Nuevo cliente
         </Button>
@@ -163,6 +169,16 @@ export default function ClientesPage() {
           ))
         )}
       </div>
+
+      {/* Modal */}
+      <ModalCrearCliente
+        abierto={modalAbierto}
+        cerrar={() => setModalAbierto(false)}
+        onExito={() => {
+          setModalAbierto(false);
+          cargarClientes();
+        }}
+      />
     </div>
   );
 }

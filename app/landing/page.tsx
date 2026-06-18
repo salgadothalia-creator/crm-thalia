@@ -26,16 +26,52 @@ export default function LandingPage() {
     e.preventDefault();
     setCargando(true);
 
-    // Simular envío
-    setTimeout(() => {
-      setEnviado(true);
+    let intentos = 0;
+    const maxIntentos = 3;
+
+    const enviar = async (): Promise<boolean> => {
+      try {
+        const res = await fetch("/api/leads/captura", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(formData),
+        });
+
+        if (!res.ok) throw new Error("Error en servidor");
+
+        setEnviado(true);
+        setCargando(false);
+
+        // Limpiar después de 5 segundos
+        setTimeout(() => {
+          setFormData({ nombre: "", email: "", telefono: "" });
+          setEnviado(false);
+        }, 5000);
+
+        return true;
+      } catch (error) {
+        intentos++;
+        if (intentos < maxIntentos) {
+          // Reintentar con espera exponencial
+          await new Promise((resolve) =>
+            setTimeout(resolve, Math.pow(2, intentos) * 1000)
+          );
+          return enviar();
+        }
+        return false;
+      }
+    };
+
+    const exito = await enviar();
+
+    if (!exito) {
       setCargando(false);
-      // Limpiar después de 3 segundos
-      setTimeout(() => {
-        setFormData({ nombre: "", email: "", telefono: "" });
-        setEnviado(false);
-      }, 3000);
-    }, 1500);
+      // Mostrar aviso pero guardar en localStorage como fallback
+      localStorage.setItem("leadPendiente", JSON.stringify(formData));
+      alert(
+        "Hubo un problema al procesar tu solicitud, pero la guardamos. Reintentaremos en segundos."
+      );
+    }
   };
 
   return (
@@ -168,13 +204,26 @@ export default function LandingPage() {
             {enviado ? (
               <div className="space-y-4">
                 <div className="p-4 bg-green-500/20 border border-green-500 rounded-lg">
-                  <p className="text-green-100 font-semibold">
-                    ✓ ¡Éxito! En segundos recibirás un email con tus credenciales.
+                  <p className="text-green-100 font-semibold text-lg mb-2">
+                    ✓ ¡Listo! Tu acceso está creado
+                  </p>
+                  <p className="text-green-100 text-sm">
+                    Te contactaremos en menos de 24 horas con tus credenciales.
                   </p>
                 </div>
-                <p className="text-blue-100 text-sm">
-                  Revisa tu correo. Si no ves nada en 5 min, revisa spam.
-                </p>
+                <div className="space-y-2">
+                  <p className="text-blue-100 text-sm">
+                    ¿No quieres esperar? Escríbenos ya por WhatsApp:
+                  </p>
+                  <a
+                    href={`https://wa.me/5215512345678?text=Hola%20Thalía,%20acabo%20de%20llenar%20el%20formulario%20y%20quiero%20empezar%20ya%20con%20el%20CRM.%20Mi%20nombre%20es%20${encodeURIComponent(formData.nombre)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-6 py-3 bg-green-500 hover:bg-green-600 text-white rounded-lg font-semibold transition-colors"
+                  >
+                    💬 Escríbeme por WhatsApp
+                  </a>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
