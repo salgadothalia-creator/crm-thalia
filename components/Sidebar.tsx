@@ -113,11 +113,25 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const active = isActive(item.href);
+                  const tourId =
+                    item.label === "Tablero"
+                      ? "dashboard"
+                      : item.label === "Clientes"
+                      ? "clientes"
+                      : item.label === "Embudo"
+                      ? "embudo"
+                      : item.label === "Hoy te toca"
+                      ? "seguimiento"
+                      : item.label === "Pagos"
+                      ? "pagos"
+                      : undefined;
+
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       onClick={onClose}
+                      data-tour={tourId}
                       className={`
                         flex items-center gap-3 px-3 py-2.5 rounded-lg
                         transition-colors duration-200
