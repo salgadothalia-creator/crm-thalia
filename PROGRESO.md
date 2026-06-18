@@ -1,8 +1,8 @@
 # 📊 Progreso del CRM THALIA
 
-## Estado: 70% Funcional
+## Estado: 85% Funcional ✅
 
-### ✅ COMPLETADO (Hoy)
+### ✅ COMPLETADO
 
 #### Fase 1: Infraestructura
 - [x] Base de datos Prisma (10 modelos)
@@ -14,6 +14,7 @@
 - [x] `/api/dashboard` — números del mes
 - [x] `/api/clientes` — lista filtrable
 - [x] `/api/clientes/[id]` — GET/PUT
+- [x] `/api/clientes/crear` — crear cliente
 - [x] `/api/embudo` — por etapas
 - [x] `/api/seguimiento/hoy` — para contactar hoy
 
@@ -23,38 +24,49 @@
 - [x] Seguimiento — "Hoy te toca" con acciones prioritarias
 - [x] Expediente — historial, pagos, editable
 
-### ⏳ POR HACER (Mañana - 2-3 horas)
+#### Fase 3: Captura + Crud
+- [x] Landing pública con formulario que captura
+- [x] Anti-pérdida (reintentos automáticos)
+- [x] Modal "Crear Cliente"
+- [x] Confirmación cálida con botón WhatsApp
+- [x] API `/api/pagos/crear`
 
-#### Crítico para usar:
-1. **Landing pública** (`/landing`)
-   - Propuesta de valor
-   - Formulario corto (nombre, WhatsApp)
-   - Calendario de citas visible
-   - Anti-pérdida de leads
-   - Confirmación cálida
+#### Fase 4: Asistente IA
+- [x] 5 funciones con plantillas locales:
+  - Redactar mensaje WhatsApp
+  - Redactar correo
+  - Clasificar temperatura
+  - Sugerir próxima acción
+  - Manejar objeción
+- [x] Degradación elegante (funciona sin llave IA)
+- [x] API `/api/asistente/redactor`
 
-2. **Crear Cliente** desde UI
-   - Modal o página
-   - Validación
-   - Queda en BD con "Nuevo"
+### ⏳ POR HACER (Final - 1-2 horas)
 
-3. **Crear/Editar Pagos**
-   - Monto, método, fecha
-   - Recibo PDF
+#### Faltante para 100%:
+1. **Embudo Kanban** (`/embudo`)
+   - Arrastrar-soltar con dnd-kit
+   - Suma de dinero por etapa
+   - Badges de estancamiento
+
+2. **Página de Pagos** (`/pagos`)
+   - Lista del mes
+   - Crear pago desde botón
    - Marcar como pagado
+   - Recibo PDF (impresión)
 
-4. **Asistente IA** (5 funciones)
-   - Redactar cierre
-   - Clasificar temperatura
-   - Sugerir próxima acción
-   - Resumir expediente
-   - Manejar objeción
+3. **Diseño + Temas** (1 hora)
+   - 3 modos: Claro / Oscuro / Automático
+   - Tooltips con consejos
+   - Onboarding guiado
+   - Responsive perfecto
 
-#### Nice-to-have:
-- Embudo Kanban (arrastrar-soltar)
-- 3 modos de tema (claro/oscuro/automático)
-- Onboarding guiado por usuario
-- 5 Auditorías obligatorias
+4. **5 Auditorías Obligatorias**
+   - ✅ Auditoría 1: Seguridad (hasheo, auth servidor, soft delete, BD)
+   - ✅ Auditoría 2: IA (plantillas locales funcionan)
+   - ⏳ Auditoría 3: UX/UI (3 temas, tooltips)
+   - ⏳ Auditoría 4: Comercial (vender más, no perder clientes)
+   - ⏳ Auditoría 5: Marketing (landing captura, leads con origen)
 
 ### 📝 Usuarios de ejemplo
 
